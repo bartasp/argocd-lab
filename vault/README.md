@@ -7,6 +7,17 @@ nie odzyskasz danych, także z backupu.
 
 ## 1. Pierwsze uruchomienie
 
+> Jeśli Vault, który już działał, pokazuje `Initialized false`, **nie rób init**.
+> Prawdopodobnie dostał nowy, pusty dysk. Sprawdź `kubectl get pv`: stare dane
+> mogą być na wolumenie w stanie `Released`. Możesz też odtworzyć backup (sekcja 5).
+
+Ustaw `Retain`, żeby usunięcie PVC nie skasowało danych:
+
+```bash
+PV=$(kubectl -n vault get pvc data-vault-0 -o jsonpath='{.spec.volumeName}')
+kubectl patch pv "$PV" -p '{"spec":{"persistentVolumeReclaimPolicy":"Retain"}}'
+```
+
 Init. Od razu zapisz `Unseal Key 1` i `Initial Root Token` w menedżerze haseł,
 Vault pokazuje je tylko raz:
 
@@ -28,13 +39,6 @@ vault write auth/kubernetes/config kubernetes_host=https://kubernetes.default.sv
 vault kv put kv/test status=dziala
 rm -f ~/.vault-token
 exit
-```
-
-Ustaw `Retain`, żeby usunięcie PVC nie skasowało danych:
-
-```bash
-PV=$(kubectl -n vault get pvc data-vault-0 -o jsonpath='{.spec.volumeName}')
-kubectl patch pv "$PV" -p '{"spec":{"persistentVolumeReclaimPolicy":"Retain"}}'
 ```
 
 ## 2. Po restarcie: unseal
@@ -72,15 +76,21 @@ Na swoim komputerze. Obie sumy muszą być identyczne:
 
 ```bash
 mkdir -p ~/vault-backups && chmod 700 ~/vault-backups
-SNAP=~/vault-backups/vault-$(date +%F).snap
+SNAP=~/vault-backups/vault-$(date +%F-%H%M).snap
 kubectl -n vault exec vault-0 -- cat /tmp/vault.snap > "$SNAP"
 shasum -a 256 "$SNAP"
+```
+
+Tylko gdy sumy są identyczne, usuń plik z poda:
+
+```bash
 kubectl -n vault exec vault-0 -- rm /tmp/vault.snap
 ```
 
 ## 5. Odtworzenie na nowej instancji
 
-1. Wykonaj init i unseal **nowym** kluczem (sekcje 1 i 2, bez konfiguracji).
+1. Ustaw `Retain`, wykonaj init i unseal **nowym** kluczem (sekcje 1 i 2).
+   Pomiń konfigurację w podzie.
 2. Skopiuj snapshot do poda:
 
    ```bash
@@ -95,14 +105,16 @@ kubectl -n vault exec vault-0 -- rm /tmp/vault.snap
    rm -f /tmp/vault.snap ~/.vault-token
    ```
 
-4. Odblokuj Vaulta **starym** kluczem, tym z czasu snapshotu. Od tej chwili
+4. Poczekaj, aż `vault status` pokaże `Sealed true`, bo odtwarzanie kończy się
+   chwilę po komendzie. Potem odblokuj Vaulta **starym** kluczem, tym z czasu snapshotu. Od tej chwili
    działa też stary root token, a nowy klucz i token są nieważne.
 
 ## 6. Aktualizacja lub zmiana ustawień
 
 Sync w Argo CD nie restartuje poda (chart używa strategii `OnDelete`).
 
-1. Zrób backup (sekcja 4).
+1. Zrób backup (sekcja 4) i pobierz zmiany: `git pull --rebase` (CI też
+   dopisuje commity do `main`).
 2. Zmień `targetRevision` w `argocd-apps/vault.yml` lub ustawienia w
    `vault/vault-values.yaml`, wypchnij do `main` i poczekaj na `Synced`.
 3. `kubectl -n vault delete pod vault-0`
