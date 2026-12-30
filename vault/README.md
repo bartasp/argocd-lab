@@ -53,11 +53,10 @@ kubectl -n vault exec vault-0 -- vault status
 
 ## 3. UI
 
-```bash
-kubectl -n vault port-forward svc/vault 8200:8200
-```
+Adres: <http://192.168.64.5:30820> (NodePort, działa na każdym węźle).
 
-Adres: <http://localhost:8200>
+Ruch idzie po HTTP, więc token i sekrety nie są szyfrowane. Nie przekierowuj
+tego portu poza sieć labu bez włączenia TLS.
 
 ## 4. Backup
 

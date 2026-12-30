@@ -58,9 +58,10 @@ Decyzje niżej, poza wariantem A, to propozycje do zatwierdzenia.
 - Rezerwacja 256Mi RAM, limit 512Mi.
 
 **Dostęp**
-- Service typu ClusterIP, UI przez `kubectl port-forward`.
+- UI i API przez NodePort 30820 po HTTP, jak Grafana (zmiana po wdrożeniu,
+  decyzja właściciela; pierwotnie ClusterIP i `kubectl port-forward`).
 - Bez TLS wewnątrz klastra. Ruch do Vaulta jest nieszyfrowany; TLS trzeba
-  rozważyć przed wystawieniem Vaulta poza klaster.
+  rozważyć przed wystawieniem Vaulta poza sieć labu.
 
 **Init i unseal**
 - Wykonuje właściciel labu we własnym terminalu.
